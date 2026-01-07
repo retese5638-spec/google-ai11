@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Save, Plus, Database } from 'lucide-react';
+import { X, Save, Database } from 'lucide-react';
 import { Topic, DBRecord } from '../types';
 
 interface TrainingModalProps {

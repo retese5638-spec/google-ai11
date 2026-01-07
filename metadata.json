@@ -1,5 +1,5 @@
 {
   "name": "Retese5638 AI",
-  "description": "SQL tabanlı yerel veri tabanı ve gelişmiş Gemini AI entegrasyonuna sahip Matematik ve Kodlama asistanı.",
+  "description": "SQL tabanlı yerel veri tabanı ile çalışan Matematik ve Kodlama asistanı.",
   "requestFramePermissions": []
 }

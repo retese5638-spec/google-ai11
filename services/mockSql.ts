@@ -1,70 +1,51 @@
 import { DBRecord } from '../types';
 
 /**
- * SQL Motoru Simülasyonu
- * Artık veritabanı durumunu (currentDatabase) argüman olarak alıyor.
- * Böylece yeni öğrenilen bilgileri de sorgulayabilir.
+ * SQL Motoru Simülasyonu v2.0
+ * İyileştirilmiş Skorlama Algoritması
  */
 export const executeSQL = (userQuery: string, topicContext: string, database: DBRecord[]): string | null => {
-    const normalizedQuery = userQuery.toLowerCase();
+    const normalizedQuery = userQuery.toLowerCase().trim();
     
-    // Tokenize
-    const tokens = normalizedQuery.split(/[\s,?.!]+/).filter(t => t.length > 2);
+    // Basit kelime köklerini ayırma (Basic Stemming simulation)
+    // Soru işaretlerini ve noktalama işaretlerini kaldır
+    const cleanQuery = normalizedQuery.replace(/[.,/#!$%^&*;:{}=\-_`~()]/g, "");
+    const tokens = cleanQuery.split(/\s+/).filter(t => t.length > 2); // 2 harften kısa kelimeleri at
 
-    // Score each record
     const scoredRecords = database.map(record => {
         let score = 0;
         
-        // Topic bonus
-        if (record.topic === topicContext) score += 2;
-        if (record.topic === 'general') score += 1;
+        // 1. Topic Context Bonus (Bağlam Uyumu)
+        if (record.topic === topicContext) score += 3;
 
-        // Keyword matching
+        // 2. Keyword Matching (Anahtar Kelime Uyumu)
         record.question_keywords.forEach(keyword => {
             const k = keyword.toLowerCase();
-            if (normalizedQuery.includes(k)) {
-                score += 10; // Direct keyword match is very important
+            
+            // Tam eşleşme (Exact match)
+            if (cleanQuery.includes(k)) {
+                score += 15; // Çok yüksek puan
+            } 
+            // Parçalı eşleşme (Partial match inside tokens)
+            else if (tokens.some(t => t.includes(k) || k.includes(t))) {
+                score += 5;
             }
         });
 
-        // Token matching
-        tokens.forEach(token => {
-            if (record.question_keywords.some(k => k.toLowerCase().includes(token) || token.includes(k.toLowerCase()))) {
-                score += 2;
-            }
-        });
+        // 3. Density Penalty (Yoğunluk Cezası) - Basit versiyon
 
         return { record, score };
     });
 
-    // Sort by score descending
+    // Skora göre sırala (En yüksek en üstte)
     scoredRecords.sort((a, b) => b.score - a.score);
 
     const bestMatch = scoredRecords[0];
 
-    // Threshold
-    if (bestMatch && bestMatch.score >= 5) {
+    // Threshold (Eşik Değeri)
+    if (bestMatch && bestMatch.score >= 10) {
         return bestMatch.record.answer;
     }
 
     return null;
-};
-
-/**
- * Retrieves relevant context for AI generation (RAG)
- */
-export const getContextForAI = (userQuery: string, database: DBRecord[]): string => {
-    const normalizedQuery = userQuery.toLowerCase();
-    const tokens = normalizedQuery.split(/[\s,?.!]+/).filter(t => t.length > 3);
-
-    const relevant = database.filter(record => {
-        return record.question_keywords.some(k => 
-            normalizedQuery.includes(k.toLowerCase()) || 
-            tokens.some(t => k.toLowerCase().includes(t))
-        );
-    });
-
-    if (relevant.length === 0) return "";
-
-    return relevant.slice(0, 3).map(r => `- ${r.answer}`).join("\n");
 };

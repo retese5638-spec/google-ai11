@@ -1,114 +1,130 @@
 import React from 'react';
-import { Database, BrainCircuit, Code, Calculator, Info, Shield, X, PlusCircle } from 'lucide-react';
+import { Shield, X, PlusCircle, MessageSquare, Table, Trash2, RefreshCcw } from 'lucide-react';
 import { ViewMode } from '../types';
 
 interface SidebarProps {
     currentMode: ViewMode;
     setMode: (mode: ViewMode) => void;
-    useCloudAI: boolean;
-    setUseCloudAI: (val: boolean) => void;
     onCloseMobile: () => void;
     onOpenTraining: () => void;
+    dbCount: number;
+    onClearChat: () => void;
+    onResetBrain: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
     currentMode, 
     setMode, 
-    useCloudAI, 
-    setUseCloudAI,
     onCloseMobile,
-    onOpenTraining
+    onOpenTraining,
+    dbCount,
+    onClearChat,
+    onResetBrain
 }) => {
+    // Calculate imaginary "Memory Usage" based on record count
+    const maxCapacity = 1000;
+    const usagePercent = Math.min((dbCount / maxCapacity) * 100, 100);
+
     return (
-        <div className="flex flex-col h-full text-slate-300">
-            <div className="p-6 border-b border-slate-800 flex justify-between items-center">
-                <div className="flex items-center gap-2 text-emerald-400">
-                    <Shield size={24} />
-                    <span className="font-bold text-xl text-white tracking-wider">RETE.SE</span>
+        <div className="flex flex-col h-full text-slate-300 bg-slate-950">
+            {/* Brand Header */}
+            <div className="p-6 border-b border-slate-800 flex justify-between items-center bg-gradient-to-r from-slate-900 to-slate-950">
+                <div className="flex items-center gap-2.5 text-emerald-400">
+                    <div className="bg-emerald-500/10 p-1.5 rounded-lg border border-emerald-500/20">
+                        <Shield size={20} />
+                    </div>
+                    <div>
+                        <span className="font-bold text-lg text-white tracking-wider block leading-none">RETE.SE</span>
+                        <span className="text-[9px] text-slate-500 tracking-[0.2em] font-medium">SYSTEMS</span>
+                    </div>
                 </div>
-                <button onClick={onCloseMobile} className="lg:hidden text-slate-400 hover:text-white">
-                    <X size={24} />
+                <button onClick={onCloseMobile} className="lg:hidden text-slate-400 hover:text-white transition-colors">
+                    <X size={20} />
                 </button>
             </div>
 
-            <div className="flex-1 p-4 space-y-8 overflow-y-auto">
-                {/* Engine Selector */}
-                <div className="bg-slate-900/50 p-4 rounded-xl border border-slate-800">
-                    <h3 className="text-xs font-bold text-slate-500 uppercase mb-4 tracking-wider">İşlemci Çekirdeği</h3>
-                    
+            <div className="flex-1 px-4 py-6 space-y-8 overflow-y-auto custom-scrollbar">
+                
+                {/* Navigation Menu */}
+                <div className="space-y-2">
+                    <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1 mb-2">Arayüz</h3>
                     <button 
-                        onClick={() => setUseCloudAI(false)}
-                        className={`w-full flex items-center gap-3 p-3 rounded-lg mb-2 transition-all duration-200 border ${!useCloudAI ? 'bg-emerald-900/30 border-emerald-500/50 text-emerald-300 shadow-[0_0_15px_rgba(16,185,129,0.1)]' : 'hover:bg-slate-800 border-transparent text-slate-400'}`}
+                        onClick={() => setMode('chat')}
+                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                            currentMode === 'chat' 
+                            ? 'bg-gradient-to-r from-emerald-900/20 to-transparent text-emerald-400 border-l-2 border-emerald-500' 
+                            : 'text-slate-400 hover:bg-slate-900 hover:text-white border-l-2 border-transparent'
+                        }`}
                     >
-                        <Database size={18} />
-                        <div className="text-left">
-                            <div className="font-semibold text-sm">Yerel SQL</div>
-                            <div className="text-[10px] opacity-70">Çevrimdışı • Hızlı • Sınırlı</div>
-                        </div>
+                        <MessageSquare size={18} />
+                        <span className="font-medium text-sm">Canlı Sohbet</span>
                     </button>
-
                     <button 
-                        onClick={() => setUseCloudAI(true)}
-                        className={`w-full flex items-center gap-3 p-3 rounded-lg transition-all duration-200 border ${useCloudAI ? 'bg-indigo-900/30 border-indigo-500/50 text-indigo-300 shadow-[0_0_15px_rgba(99,102,241,0.1)]' : 'hover:bg-slate-800 border-transparent text-slate-400'}`}
+                        onClick={() => setMode('database_view')}
+                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                            currentMode === 'database_view' 
+                            ? 'bg-gradient-to-r from-emerald-900/20 to-transparent text-emerald-400 border-l-2 border-emerald-500' 
+                            : 'text-slate-400 hover:bg-slate-900 hover:text-white border-l-2 border-transparent'
+                        }`}
                     >
-                        <BrainCircuit size={18} />
-                        <div className="text-left">
-                            <div className="font-semibold text-sm">Gemini AI</div>
-                            <div className="text-[10px] opacity-70">Online • Yaratıcı • Sınırsız</div>
-                        </div>
+                        <Table size={18} />
+                        <span className="font-medium text-sm">Veri Bankası</span>
                     </button>
                 </div>
 
-                {/* Training Button */}
-                <div>
-                     <button 
-                        onClick={onOpenTraining}
-                        className="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-white p-3 rounded-lg border border-slate-700 transition-colors group"
-                    >
-                        <PlusCircle size={18} className="text-emerald-400 group-hover:scale-110 transition-transform"/>
-                        <span className="font-medium text-sm">Yapay Zekayı Eğit</span>
-                    </button>
-                </div>
-
-                {/* Topics */}
-                <div>
-                    <h3 className="text-xs font-bold text-slate-500 uppercase mb-3 tracking-wider">Uzmanlık Alanları</h3>
-                    <ul className="space-y-1">
-                        <li className="flex items-center gap-3 px-4 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-md cursor-default transition-colors">
-                            <Calculator size={18} className="text-blue-400" />
-                            <span>Matematik</span>
-                        </li>
-                        <li className="flex items-center gap-3 px-4 py-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-md cursor-default transition-colors">
-                            <Code size={18} className="text-orange-400" />
-                            <span>Kodlama & Yazılım</span>
-                        </li>
-                    </ul>
-                </div>
-
-                 {/* System Status */}
-                 <div>
-                    <h3 className="text-xs font-bold text-slate-500 uppercase mb-3 tracking-wider">Sistem Durumu</h3>
-                    <div className="bg-slate-900 p-3 rounded text-xs font-mono space-y-2 border border-slate-800">
-                        <div className="flex justify-between">
-                            <span className="text-slate-500">Çekirdek:</span>
-                            <span className="text-green-400">v5.6.39</span>
+                {/* Training & Memory Status */}
+                <div className="bg-slate-900/30 rounded-xl border border-slate-800 overflow-hidden">
+                    <div className="p-4 border-b border-slate-800/50">
+                        <div className="flex justify-between items-end mb-2">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hafıza Kapasitesi</span>
+                            <span className="text-xs font-mono text-emerald-400">{usagePercent.toFixed(1)}%</span>
                         </div>
-                        <div className="flex justify-between">
-                            <span className="text-slate-500">Veritabanı:</span>
-                            <span className="text-blue-400">Dinamik SQL</span>
+                        <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                            <div 
+                                className="h-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)] transition-all duration-1000 ease-out"
+                                style={{ width: `${usagePercent}%` }}
+                            ></div>
                         </div>
-                        <div className="flex justify-between">
-                            <span className="text-slate-500">API:</span>
-                            <span className={useCloudAI ? "text-green-400" : "text-slate-600"}>{useCloudAI ? 'AKTİF' : 'PASİF'}</span>
+                        <div className="mt-2 text-[10px] text-slate-500 text-right">
+                            {dbCount} / {maxCapacity} Kayıt
                         </div>
                     </div>
+                    
+                    <button 
+                        onClick={onOpenTraining}
+                        className="w-full flex items-center justify-center gap-2 p-3 hover:bg-slate-800 transition-colors text-slate-300 hover:text-white group"
+                    >
+                        <PlusCircle size={16} className="text-emerald-500 group-hover:scale-110 transition-transform"/>
+                        <span className="font-medium text-xs">Yeni Bilgi Öğret</span>
+                    </button>
                 </div>
+
+                {/* Management Actions */}
+                <div className="space-y-2 pt-4 border-t border-slate-800/50">
+                    <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest px-1">Yönetim</h3>
+                    <button 
+                        onClick={onClearChat}
+                        className="w-full flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-white hover:bg-slate-900 rounded-lg transition-colors text-xs"
+                    >
+                        <Trash2 size={14} />
+                        <span>Sohbeti Temizle</span>
+                    </button>
+                    <button 
+                        onClick={onResetBrain}
+                        className="w-full flex items-center gap-3 px-3 py-2 text-red-400/70 hover:text-red-400 hover:bg-red-900/10 rounded-lg transition-colors text-xs"
+                    >
+                        <RefreshCcw size={14} />
+                        <span>Beyni Sıfırla (Reset)</span>
+                    </button>
+                </div>
+
             </div>
 
-            <div className="p-4 border-t border-slate-800">
-                <div className="flex items-center gap-3 text-xs text-slate-500">
-                    <Info size={14} />
-                    <span>Retese5638 AI © 2025</span>
+            {/* Footer */}
+            <div className="p-4 border-t border-slate-800 bg-slate-950">
+                <div className="flex items-center gap-2 text-[10px] text-slate-600">
+                    <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                    <span>Systems Online v2.0</span>
                 </div>
             </div>
         </div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Message } from '../types';
-import { Send, Cpu, User, Sparkles, AlertCircle } from 'lucide-react';
+import { Send, Cpu, User, Database } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 
 interface ChatWindowProps {
@@ -8,15 +8,13 @@ interface ChatWindowProps {
     isTyping: boolean;
     onSendMessage: (text: string) => void;
     chatEndRef: React.RefObject<HTMLDivElement>;
-    mode: 'local' | 'cloud';
 }
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({ 
     messages, 
     isTyping, 
     onSendMessage,
-    chatEndRef,
-    mode
+    chatEndRef
 }) => {
     const [input, setInput] = useState('');
 
@@ -25,6 +23,15 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         if (input.trim()) {
             onSendMessage(input);
             setInput('');
+        }
+    };
+
+    const formatTime = (date: Date) => {
+        try {
+            if (!date || isNaN(date.getTime())) return "";
+            return date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        } catch (e) {
+            return "";
         }
     };
 
@@ -44,9 +51,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                                 <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-1 shadow-lg ${
                                     isUser 
                                         ? 'bg-slate-700 text-slate-300' 
-                                        : mode === 'cloud' ? 'bg-indigo-600 text-white shadow-indigo-500/20' : 'bg-emerald-600 text-white shadow-emerald-500/20'
+                                        : 'bg-emerald-600 text-white shadow-emerald-500/20'
                                 }`}>
-                                    {isUser ? <User size={16} /> : (mode === 'cloud' ? <Sparkles size={16} /> : <Cpu size={16} />)}
+                                    {isUser ? <User size={16} /> : <Database size={16} />}
                                 </div>
 
                                 {/* Bubble */}
@@ -59,7 +66,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                                         <ReactMarkdown>{msg.content}</ReactMarkdown>
                                     </div>
                                     <div className="mt-2 text-[10px] text-slate-500 font-mono text-right opacity-70">
-                                        {msg.timestamp.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                                        {formatTime(msg.timestamp)}
                                     </div>
                                 </div>
                             </div>
@@ -70,9 +77,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 {isTyping && (
                     <div className="flex justify-start">
                         <div className="flex max-w-[80%] gap-3">
-                            <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-1 ${
-                                mode === 'cloud' ? 'bg-indigo-600' : 'bg-emerald-600'
-                            }`}>
+                            <div className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-1 bg-emerald-600">
                                 <Cpu size={16} className="animate-spin" />
                             </div>
                             <div className="bg-slate-950 border border-slate-800 p-4 rounded-2xl rounded-tl-sm flex items-center gap-2">
@@ -90,23 +95,13 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             {/* Input Area */}
             <div className="p-4 bg-slate-900 border-t border-slate-800">
                 <div className="max-w-4xl mx-auto relative">
-                    {mode === 'local' && (
-                        <div className="absolute -top-10 left-0 bg-slate-800 text-xs text-slate-400 px-3 py-1 rounded-full border border-slate-700 flex items-center gap-2">
-                            <AlertCircle size={12} />
-                            SQL Modu: Sadece veritabanındaki soruları cevaplar.
-                        </div>
-                    )}
                     <form onSubmit={handleSubmit} className="relative flex items-center gap-2">
                         <input
                             type="text"
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
-                            placeholder={mode === 'cloud' ? "Retese5638 AI'a bir soru sor..." : "SQL veritabanında ara (örn: 'pisagor', 'python döngü')..."}
-                            className={`w-full bg-slate-950 text-white placeholder-slate-500 pl-4 pr-12 py-4 rounded-xl border focus:outline-none focus:ring-1 transition-all shadow-inner ${
-                                mode === 'cloud' 
-                                    ? 'border-indigo-900/50 focus:border-indigo-500 focus:ring-indigo-500/20' 
-                                    : 'border-emerald-900/50 focus:border-emerald-500 focus:ring-emerald-500/20'
-                            }`}
+                            placeholder="SQL veritabanında ara (örn: 'pisagor', 'python döngü')..."
+                            className="w-full bg-slate-950 text-white placeholder-slate-500 pl-4 pr-12 py-4 rounded-xl border border-emerald-900/50 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/20 focus:outline-none transition-all shadow-inner"
                             disabled={isTyping}
                         />
                         <button 
@@ -114,7 +109,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                             disabled={!input.trim() || isTyping}
                             className={`absolute right-2 p-2 rounded-lg transition-all ${
                                 input.trim() && !isTyping
-                                    ? (mode === 'cloud' ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-emerald-600 hover:bg-emerald-500 text-white')
+                                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
                                     : 'bg-transparent text-slate-600 cursor-not-allowed'
                             }`}
                         >
@@ -123,7 +118,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </form>
                     <div className="text-center mt-2">
                         <span className="text-[10px] text-slate-600">
-                            Retese5638 AI v1.0 • {mode === 'cloud' ? 'Google Gemini Destekli' : 'Yerel Veritabanı Aktif'}
+                            Retese5638 AI v2.0 • Yerel SQL Motoru
                         </span>
                     </div>
                 </div>

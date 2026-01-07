@@ -1,42 +1,89 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { ChatWindow } from './components/ChatWindow';
+import { DatabaseView } from './components/DatabaseView';
 import { TrainingModal } from './components/TrainingModal';
 import { Message, ViewMode, DBRecord, Topic } from './types';
 import { INITIAL_DATABASE } from './constants';
-import { executeSQL, getContextForAI } from './services/mockSql';
-import { generateAIResponse } from './services/geminiService';
-import { Database, BrainCircuit, Menu } from 'lucide-react';
+import { executeSQL } from './services/mockSql';
+import { Database, Menu, ShieldCheck } from 'lucide-react';
 
 const App: React.FC = () => {
-  const [messages, setMessages] = useState<Message[]>([
-    {
+  // --- STATE INITIALIZATION WITH PERSISTENCE (SAFE MODE) ---
+
+  // Load Messages from LocalStorage safely
+  const [messages, setMessages] = useState<Message[]>(() => {
+    try {
+      const saved = localStorage.getItem('retese_chat_history');
+      if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            // Re-hydrate Date objects safely
+            return parsed.map((m: any) => ({ 
+              ...m, 
+              timestamp: m.timestamp ? new Date(m.timestamp) : new Date() 
+            }));
+          }
+      }
+    } catch (e) {
+      console.warn("Sohbet geçmişi bozuktu, sıfırlandı.", e);
+    }
+    // Default fallback
+    return [{
       id: 'welcome',
       role: 'assistant',
-      content: 'Merhaba! Ben Retese5638 AI. Sürekli öğrenen, SQL tabanlı matematik ve kodlama asistanıyım. Bana soru sorabilir veya "Yapay Zekayı Eğit" butonunu kullanarak bana yeni şeyler öğretebilirsiniz.',
+      content: 'Merhaba! Ben Retese5638 AI. Tamamen yerel ve güvenli bir SQL asistanıyım. Öğrettiğiniz bilgilerle çalışırım. Sol menüden kapasitemi kontrol edebilirsiniz.',
       timestamp: new Date()
-    }
-  ]);
+    }];
+  });
   
-  // State for the dynamic database (Simulates SQL table)
-  const [dbRecords, setDbRecords] = useState<DBRecord[]>(INITIAL_DATABASE);
+  // Load Database from LocalStorage safely
+  const [dbRecords, setDbRecords] = useState<DBRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem('retese_db_records');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {
+      console.warn("Veritabanı kaydı bozuktu, varsayılana dönüldü.", e);
+    }
+    return INITIAL_DATABASE;
+  });
   
   const [mode, setMode] = useState<ViewMode>('chat');
-  const [useCloudAI, setUseCloudAI] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isTyping, setIsTyping] = useState(false);
   const [isTrainingOpen, setIsTrainingOpen] = useState(false);
+
+  // --- PERSISTENCE EFFECTS ---
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('retese_chat_history', JSON.stringify(messages));
+    } catch (e) { console.error("Chat save error", e); }
+  }, [messages]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('retese_db_records', JSON.stringify(dbRecords));
+    } catch (e) { console.error("DB save error", e); }
+  }, [dbRecords]);
 
   // Auto-scroll logic
   const chatEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isTyping]);
+    if (mode === 'chat') {
+        chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [messages, isTyping, mode]);
+
+  // --- HANDLERS ---
 
   const handleAddRecord = (topic: Topic, keywords: string, answer: string) => {
     const newRecord: DBRecord = {
-        id: dbRecords.length + 100, // Simple ID generation
+        id: Date.now(), // Use timestamp for unique IDs
         topic,
         question_keywords: keywords.split(',').map(k => k.trim()),
         answer
@@ -44,14 +91,36 @@ const App: React.FC = () => {
     
     setDbRecords(prev => [...prev, newRecord]);
     
-    // Notify user in chat
     const notification: Message = {
         id: Date.now().toString(),
         role: 'system',
-        content: `**Sistem Güncellemesi:** Yeni bilgi başarıyla veritabanına eklendi! Konu: ${topic}`,
+        content: `**Hafıza Güncellendi:** "${keywords}" ile ilgili bilgi kalıcı belleğe yazıldı.`,
         timestamp: new Date()
     };
     setMessages(prev => [...prev, notification]);
+  };
+
+  const handleClearChat = () => {
+      setMessages([{
+        id: Date.now().toString(),
+        role: 'assistant',
+        content: 'Sohbet geçmişi temizlendi. Belleğim taze.',
+        timestamp: new Date()
+      }]);
+  };
+
+  const handleResetBrain = () => {
+      if (window.confirm("Tüm öğrenilen verileri silmek ve fabrika ayarlarına dönmek istediğinize emin misiniz?")) {
+          setDbRecords(INITIAL_DATABASE);
+          setMessages([{
+            id: Date.now().toString(),
+            role: 'assistant',
+            content: 'Sistem formatlandı. Fabrika ayarlarına dönüldü.',
+            timestamp: new Date()
+          }]);
+          localStorage.removeItem('retese_db_records');
+          localStorage.removeItem('retese_chat_history');
+      }
   };
 
   const handleSendMessage = async (text: string) => {
@@ -68,38 +137,22 @@ const App: React.FC = () => {
     try {
       let responseContent = '';
       
-      if (!useCloudAI) {
-        // Local SQL Mode
-        const lowerText = text.toLowerCase();
-        let topic = 'general';
-        if (lowerText.includes('matematik') || lowerText.includes('topla') || lowerText.includes('hesap')) topic = 'math';
-        if (lowerText.includes('kod') || lowerText.includes('yazılım') || lowerText.includes('react') || lowerText.includes('sql')) topic = 'coding';
+      // Local SQL Mode Logic
+      const lowerText = text.toLowerCase();
+      let topic: Topic = 'general';
+      if (lowerText.includes('matematik') || lowerText.includes('topla') || lowerText.includes('hesap')) topic = 'math';
+      if (lowerText.includes('kod') || lowerText.includes('yazılım') || lowerText.includes('react') || lowerText.includes('sql')) topic = 'coding';
 
-        // Simulate SQL Query execution using the CURRENT STATE database
-        const sqlQuery = `SELECT answer FROM knowledge_base WHERE (keywords MATCH '${text}') LIMIT 1`;
-        console.log(`Executing SQL on ${dbRecords.length} records: ${sqlQuery}`);
-        
-        const sqlResult = executeSQL(text, topic, dbRecords);
-        
-        // Processing delay simulation
-        await new Promise(resolve => setTimeout(resolve, 600));
-        
-        if (sqlResult) {
-          responseContent = sqlResult;
-        } else {
-          responseContent = "Veritabanımda bu soruya tam bir cevap bulamadım. 'Yapay Zekayı Eğit' menüsünden bu sorunun cevabını bana öğretebilir veya 'Gelişmiş AI' moduna geçebilirsiniz.";
-        }
-
+      // Simulate SQL Query execution using the CURRENT STATE database
+      
+      const sqlResult = executeSQL(text, topic, dbRecords);
+      
+      await new Promise(resolve => setTimeout(resolve, 600)); // Düşünme simülasyonu
+      
+      if (sqlResult) {
+        responseContent = sqlResult;
       } else {
-        // Gemini AI Mode + RAG (Retrieval Augmented Generation)
-        
-        // 1. First, search local DB for context
-        const localContext = getContextForAI(text, dbRecords);
-        console.log("RAG Context found:", localContext);
-
-        // 2. Send prompt + context to Gemini
-        const aiResponse = await generateAIResponse(text, localContext);
-        responseContent = aiResponse;
+        responseContent = "Veritabanımda bu soruya tam bir cevap bulamadım. 'Yapay Zekayı Eğit' butonunu kullanarak bana bunu öğretebilirsin. Öğrettiğin her şeyi sonsuza kadar hatırlarım.";
       }
 
       const assistantMessage: Message = {
@@ -111,10 +164,11 @@ const App: React.FC = () => {
       setMessages(prev => [...prev, assistantMessage]);
 
     } catch (error) {
+      console.error(error);
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
-        content: "Bir sistem hatası oluştu.",
+        content: "İşlem sırasında bir hata oluştu.",
         timestamp: new Date()
       };
       setMessages(prev => [...prev, errorMessage]);
@@ -124,7 +178,7 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen bg-slate-900 text-white overflow-hidden">
+    <div className="flex h-screen bg-slate-900 text-white overflow-hidden font-inter">
       <TrainingModal 
         isOpen={isTrainingOpen} 
         onClose={() => setIsTrainingOpen(false)}
@@ -133,53 +187,70 @@ const App: React.FC = () => {
 
       {/* Mobile Sidebar Toggle */}
       <button 
-        className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-slate-800 rounded-md border border-slate-700"
+        className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-slate-800 rounded-md border border-slate-700 shadow-lg"
         onClick={() => setIsSidebarOpen(!isSidebarOpen)}
       >
-        <Menu size={24} />
+        <Menu size={24} className="text-slate-300" />
       </button>
 
       {/* Sidebar */}
-      <div className={`${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 transition-transform duration-300 fixed lg:relative z-40 h-full w-64 bg-slate-950 border-r border-slate-800 flex flex-col`}>
+      <div className={`${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 transition-transform duration-300 fixed lg:relative z-40 h-full w-72 bg-slate-950 border-r border-slate-800 flex flex-col shadow-2xl lg:shadow-none`}>
         <Sidebar 
           currentMode={mode} 
-          setMode={setMode} 
-          useCloudAI={useCloudAI} 
-          setUseCloudAI={setUseCloudAI}
+          setMode={(newMode) => {
+            setMode(newMode);
+            setIsSidebarOpen(false);
+          }}
           onCloseMobile={() => setIsSidebarOpen(false)}
           onOpenTraining={() => setIsTrainingOpen(true)}
+          dbCount={dbRecords.length}
+          onClearChat={handleClearChat}
+          onResetBrain={handleResetBrain}
         />
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col relative w-full">
+      <div className="flex-1 flex flex-col relative w-full bg-slate-900">
         {/* Header */}
-        <header className="h-16 bg-slate-900/80 backdrop-blur-md border-b border-slate-800 flex items-center justify-between px-6 lg:px-8">
-            <div className="flex items-center gap-3 ml-10 lg:ml-0">
-                <div className={`p-2 rounded-lg ${useCloudAI ? 'bg-indigo-600' : 'bg-emerald-600'}`}>
-                    {useCloudAI ? <BrainCircuit size={20} /> : <Database size={20} />}
+        <header className="h-16 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 flex items-center justify-between px-6 lg:px-8 z-30">
+            <div className="flex items-center gap-3 ml-12 lg:ml-0">
+                <div className={`p-2 rounded-lg transition-all duration-300 bg-emerald-600 shadow-[0_0_15px_rgba(16,185,129,0.4)]`}>
+                    <Database size={20} />
                 </div>
                 <div>
-                    <h1 className="font-bold text-lg tracking-tight">Retese5638 AI</h1>
+                    <h1 className="font-bold text-lg tracking-tight flex items-center gap-2">
+                        Retese5638 AI 
+                        <span className="text-[10px] bg-slate-800 border border-slate-700 px-1.5 py-0.5 rounded text-slate-400">LOCAL</span>
+                    </h1>
                     <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full ${useCloudAI ? 'bg-indigo-400 animate-pulse' : 'bg-emerald-400'}`}></span>
+                        <ShieldCheck size={12} className="text-emerald-400" />
                         <span className="text-xs text-slate-400 font-mono">
-                            {useCloudAI ? 'GELİŞMİŞ MODEL (ONLINE)' : `SQL ÇEKİRDEK (${dbRecords.length} KAYIT)`}
+                            OFFLINE MODE
                         </span>
                     </div>
                 </div>
             </div>
+            
+            <div className="hidden md:flex items-center gap-4">
+                 <div className="text-right">
+                    <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Durum</div>
+                    <div className="text-xs text-emerald-400 font-mono">AKTİF</div>
+                 </div>
+            </div>
         </header>
 
-        {/* Chat Area */}
+        {/* Dynamic Main Area */}
         <main className="flex-1 overflow-hidden relative">
-            <ChatWindow 
-                messages={messages} 
-                isTyping={isTyping} 
-                onSendMessage={handleSendMessage}
-                chatEndRef={chatEndRef}
-                mode={useCloudAI ? 'cloud' : 'local'}
-            />
+            {mode === 'chat' ? (
+                <ChatWindow 
+                    messages={messages} 
+                    isTyping={isTyping} 
+                    onSendMessage={handleSendMessage}
+                    chatEndRef={chatEndRef}
+                />
+            ) : (
+                <DatabaseView records={dbRecords} />
+            )}
         </main>
       </div>
     </div>
